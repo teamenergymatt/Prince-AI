@@ -146,3 +146,22 @@ dialog select,dialog input { width:100%; border:1px solid var(--line); padding:8
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; }
 }
+
+/* Keep the composer in the viewport and give the message pane its own scroll. */
+.app { position:fixed; inset:var(--visual-top, 0px) 0 auto; height:var(--visual-height, 100dvh); }
+.workspace,.scroll { min-height:0; }
+.scroll { overflow-y:auto; overflow-x:hidden; }
+.composer-area { position:relative; }
+.jump-to-latest {
+  position:absolute; z-index:1; bottom:calc(100% + 8px); right:0;
+  display:grid; place-items:center; width:40px; height:40px;
+  border:1px solid var(--line); border-radius:50%; background:var(--panel);
+}
+.suggestions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:min(100%,650px); }
+.suggestions button { display:flex; align-items:flex-start; gap:9px; text-align:left; }
+.suggestions button span span { display:block; color:var(--muted); font-size:.75rem; }
+.suggestions svg { flex:0 0 17px; width:17px; height:17px; stroke:var(--muted); stroke-width:1.5; fill:none; margin-top:3px; }
+#more-suggestions { margin-top:7px; }
+@media (max-width:510px) {
+  .suggestions { grid-template-columns:minmax(0,1fr); max-width:360px; }
+}
