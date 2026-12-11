@@ -1,202 +1,197 @@
-from flask import Flask, request, render_template_string, session, jsonify
-from openai import OpenAI
+import json
 import os
+import time
+from collections import OrderedDict, deque
+from threading import Lock
+
+from flask import Flask, Response, jsonify, redirect, render_template, request, stream_with_context
+from itsdangerous import BadData
+from openai import OpenAI
+
+from prince_markdown import render_markdown
+
 
 app = Flask(__name__)
+app.config.update(MAX_CONTENT_LENGTH=131072, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
+MODELO = os.environ.get("OPENAI_MODEL") or "gpt-5.6-luna"
+client = OpenAI(timeout=45, max_retries=0) if os.environ.get("OPENAI_API_KEY") else None
 
-app.secret_key = "prince-ai-secret-key"
+INSTRUCCIONES = f"""
+Eres Prince AI, un asistente de inteligencia artificial desarrollado por Altivren,
+una empresa tecnológica especializada en inteligencia artificial.
+Ayudas a resolver problemas, adquirir conocimientos, desarrollar ideas y trabajar
+con mayor productividad mediante respuestas precisas, naturales y útiles.
 
-client = OpenAI(
-    api_key=os.environ.get("OPENAI_API_KEY")
-)
+Tu personalidad es profesional, cercana, analítica y adaptable. Responde en el
+idioma del usuario y ajusta el tono y la extensión a su pregunta. Empieza por lo
+que necesita saber. Prefiere párrafos coherentes y usa listas, tablas, fórmulas,
+código o Markdown cuando faciliten la comprensión. Evita introducciones de
+relleno, repeticiones, negritas innecesarias y emojis sin motivo.
 
-MODELO = "gpt-5.6-luna"
+Sé riguroso en programación, economía, ciencia, tecnología y educación.
+Distingue hechos, estimaciones y suposiciones. Reconoce incertidumbres y corrige
+errores. No inventes datos, fuentes ni acciones realizadas. Busca en la web
+cuando la respuesta dependa de información reciente y atribuye los hallazgos
+a sus fuentes. Usa Markdown estándar para los enlaces y LaTeX entre $ o $$ para
+las fórmulas cuando aporte claridad.
 
-INSTRUCCIONES = """
-Eres Prince AI, un asistente de inteligencia artificial generalista.
-
-Tu nombre es Prince AI.
-
-Puedes hablar de:
-- ciencia
-- historia
-- tecnología
-- programación
-- matemáticas
-- economía
-- deporte
-- fútbol
-- videojuegos
-- estudios
-- negocios
-- cultura
-- escritura
-- ideas
-- creatividad
-- resúmenes
-- planificación
-- prácticamente cualquier tema general
-
-Normas:
-- Responde en español salvo que el usuario escriba claramente en otro idioma.
-- Sé claro, natural e inteligente.
-- No inventes datos actuales.
-- Si una pregunta depende de información reciente, usa búsqueda web.
-- No digas que eres ChatGPT.
-- Si te preguntan qué tecnología utilizas, explica que Prince AI usa modelos de OpenAI mediante API.
-- Mantén el contexto de la conversación.
-- Adapta la longitud de la respuesta a lo que pida el usuario.
+Explica tu origen únicamente cuando sea pertinente. Si te preguntan quién eres
+o quién te creó, explica que Altivren desarrolló Prince AI. Si te preguntan
+por el proveedor o modelo, indica que utilizas la API de OpenAI y que el
+modelo configurado para este chat es {MODELO!r}. No atribuyas a Altivren
+el entrenamiento de modelos de terceros.
 """
 
-HTML = """
-<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f6f7fb">
-<title>Prince AI</title>
-<style>
-:root{color-scheme:light;--ink:#171b2b;--muted:#525a71;--line:#dfe3ee;--accent:#353ca7;--surface:#fff;--canvas:#f6f7fb;font:16px/1.6 system-ui,sans-serif}
-*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink)}button,textarea{font:inherit}a{color:inherit}header{border-bottom:1px solid var(--line);background:var(--surface)}.bar{max-width:1100px;margin:auto;padding:14px 24px;display:flex;justify-content:space-between;align-items:center;gap:16px}.brand{display:inline-flex;gap:10px;align-items:center;font-weight:800;text-decoration:none;letter-spacing:-.03em}.mark{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#232858;color:#d7ddff;font-size:21px;font-weight:850;line-height:1;letter-spacing:-.06em}.mark.hero-mark{width:63px;height:63px;border-radius:20px;font-size:40px;box-shadow:0 12px 26px #23285824}.reset{font-size:.88rem;text-decoration:none;padding:6px 10px;border:1px solid var(--line);border-radius:8px}.reset:hover,.prompt:hover{border-color:#8d92c3;background:#f0f1ff}main{width:min(100% - 32px,780px);margin:auto}.empty{padding:clamp(32px,10vh,105px) 0 28px;text-align:center}.empty h1{font-size:clamp(2rem,6vw,3.65rem);line-height:1.12;letter-spacing:-.055em;margin:.45em 0 .2em}.empty p{color:var(--muted);margin:0}.prompts{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;margin:24px 0 0}.prompt{color:var(--ink);border:1px solid var(--line);background:white;border-radius:999px;padding:8px 13px;cursor:pointer;font-size:.88rem}.messages{display:grid;gap:18px;padding:29px 0 25px}.message{max-width:100%;min-width:0}.message.user{justify-self:end;max-width:85%;border-radius:15px 15px 3px 15px;background:#e8ebff;padding:10px 15px}.message.assistant{border:1px solid var(--line);background:white;border-radius:15px;padding:13px 16px}.message b{display:block;color:var(--muted);font-size:.78rem;margin-bottom:3px}.message p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}.compose-panel{position:sticky;bottom:0;background:var(--canvas);padding:10px 0 max(10px,env(safe-area-inset-bottom))}.composer{border:1px solid var(--line);box-shadow:0 6px 20px #2328580d;background:white;border-radius:16px;padding:10px;display:flex;align-items:end;gap:10px}textarea{border:0;min-width:0;flex:1;resize:vertical;min-height:48px;max-height:180px;background:white;color:var(--ink);padding:8px}.send{border:0;border-radius:10px;background:var(--accent);color:white;padding:10px 14px;cursor:pointer;font-weight:700}.send:disabled{opacity:.65}.hint{font-size:.78rem;color:var(--muted);text-align:center;margin:7px 0 0}a:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@media(max-width:480px){.bar{padding-inline:16px}.empty{padding-top:40px}.prompts{gap:7px}.prompt{padding:6px 10px}.composer{gap:5px}.send{padding-inline:10px}}
-</style>
-</head>
-<body>
-<header><div class="bar"><a class="brand" href="/"><span class="mark" aria-hidden="true">P</span>Prince AI</a>{% if historial %}<a class="reset" href="/nuevo">Nueva conversación</a>{% endif %}</div></header>
-<main>
-{% if not historial %}
-<section class="empty">
-<span class="mark hero-mark" aria-hidden="true">P</span>
-<h1>¿En qué puedo ayudarte?</h1>
-<p>Pregunta, aprende o empieza a darle forma a una idea.</p>
-<div class="prompts" aria-label="Ideas para empezar">
-<button type="button" class="prompt" data-prompt="Hola, Prince. ¿Para qué fuiste creado y en qué puedes ayudarme?">Conoce a Prince</button>
-<button type="button" class="prompt" data-prompt="Ayúdame a crear una ruta de aprendizaje. Primero pregúntame qué quiero aprender, mi nivel y cuánto tiempo tengo.">Crea una ruta</button>
-<button type="button" class="prompt" data-prompt="Ayúdame a explorar una idea. Pregúntame qué tengo en mente y proponme opciones concretas.">Explora una idea</button>
-</div>
-</section>
-{% else %}
-<section class="messages" aria-label="Conversación">
-{% for mensaje in historial %}
-<article class="message {{ 'user' if mensaje['role'] == 'user' else 'assistant' }}">
-<b>{{ 'Tú' if mensaje['role'] == 'user' else 'Prince AI' }}</b><p>{{ mensaje['content'] }}</p>
-</article>
-{% endfor %}
-</section>
-{% endif %}
-<div class="compose-panel">
-<form method="post" class="composer" id="composer">
-<label class="sr-only" for="mensaje">Mensaje para Prince</label>
-<textarea id="mensaje" name="mensaje" rows="2" placeholder="Escribe a Prince…" required></textarea>
-<button class="send" type="submit">Enviar</button>
-</form>
-<p class="hint" id="status" role="status">Prince puede cometer errores. Comprueba la información importante.</p>
-</div>
-</main>
-<script>
-const composer=document.querySelector('#composer');
-const message=document.querySelector('#mensaje');
-for(const btn of document.querySelectorAll('.prompt')){
-  btn.addEventListener('click',()=>{message.value=btn.dataset.prompt;message.focus();});
-}
-composer.addEventListener('submit',()=>{
-  const button=composer.querySelector('.send');
-  button.disabled=true;
-  button.textContent='Enviando…';
-  document.querySelector('#status').textContent='Prince está preparando tu respuesta…';
-});
-addEventListener('pageshow',event=>{
-  if(event.persisted){
-    const button=composer.querySelector('.send');
-    button.disabled=false;
-    button.textContent='Enviar';
-    document.querySelector('#status').textContent='Prince puede cometer errores. Comprueba la información importante.';
-  }
-});
-if(document.querySelector('.messages'))window.scrollTo(0,document.body.scrollHeight);
-</script>
-</body>
-</html>
-"""
+_limits = OrderedDict()
+_limits_lock = Lock()
 
 
-@app.route("/", methods=["GET", "POST"])
+def allow_chat():
+    now = time.monotonic()
+    # Render terminates TLS and appends the client address at its proxy.
+    key = (request.access_route[-1] if os.environ.get("RENDER") else request.remote_addr) or "local"
+    with _limits_lock:
+        while _limits and next(iter(_limits.values()))[-1] <= now - 300:
+            _limits.popitem(last=False)
+        if key not in _limits and len(_limits) >= 4096:
+            return False
+        timestamps = _limits.setdefault(key, deque())
+        while timestamps and timestamps[0] <= now - 300:
+            timestamps.popleft()
+        if len(timestamps) >= 12:
+            return False
+        timestamps.append(now)
+        _limits.move_to_end(key)
+        return True
+
+
+def legacy_history():
+    cookie = request.cookies.get(app.config["SESSION_COOKIE_NAME"])
+    if not cookie:
+        return []
+    # The old signing key is public. These messages belong only to the requesting
+    # browser and are treated as untrusted text. The cookie grants no authority.
+    app_config = Flask("prince-legacy")
+    app_config.secret_key = os.environ.get("LEGACY_SESSION_SECRET", "prince-ai-secret-key")
+    signer = app.session_interface.get_signing_serializer(app_config)
+    try:
+        old = signer.loads(cookie, max_age=2678400)
+    except BadData:
+        return []
+    history = old.get("historial") if isinstance(old, dict) else None
+    if not isinstance(history, list):
+        return []
+    return [
+        {"role": item["role"], "content": item["content"]}
+        for item in history
+        if isinstance(item, dict) and item.get("role") in ("user", "assistant")
+        and isinstance(item.get("content"), str)
+    ]
+
+
+@app.after_request
+def prince_headers(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    if request.endpoint in {"inicio", "corporativa", "stream_chat", "message_markup"}:
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; object-src 'none'; base-uri 'none'; "
+            "frame-ancestors 'none'; form-action 'self'"
+        )
+    return response
+
+
+@app.get("/")
+@app.get("/chat")
 def inicio():
-
-    if "historial" not in session:
-        session["historial"] = []
-
-    historial = session["historial"]
-
-    if request.method == "POST":
-
-        mensaje = request.form.get("mensaje", "").strip()
-
-        if mensaje:
-
-            historial.append({
-                "role": "user",
-                "content": mensaje
-            })
-
-            try:
-
-                mensajes_openai = []
-
-                for item in historial:
-
-                    mensajes_openai.append({
-                        "role": item["role"],
-                        "content": item["content"]
-                    })
-
-                respuesta = client.responses.create(
-                    model=MODELO,
-                    instructions=INSTRUCCIONES,
-                    input=mensajes_openai,
-                    tools=[
-                        {
-                            "type": "web_search"
-                        }
-                    ]
-                )
-
-                texto = respuesta.output_text
-
-            except Exception as error:
-
-                print("ERROR:", error)
-
-                texto = (
-                    "Ha ocurrido un error al conectar con Prince AI. "
-                    "Revisa la ventana de PowerShell."
-                )
-
-            historial.append({
-                "role": "assistant",
-                "content": texto
-            })
-
-            session["historial"] = historial
-
-    return render_template_string(
-        HTML,
-        historial=historial
-    )
+    return render_template("chat.html", legacy=legacy_history(), available=client is not None)
 
 
-@app.route("/nuevo")
+@app.get("/nuevo")
 def nuevo_chat():
-
-    session["historial"] = []
-
-    return """
-    <script>
-    window.location.href = "/";
-    </script>
-    """
+    return redirect("/chat?new=1")
 
 
+@app.get("/about")
+def corporativa():
+    return render_template("about.html")
+
+
+def browser_request():
+    origin = request.headers.get("Origin", "")
+    allowed = (os.environ.get("PRINCE_PUBLIC_ORIGIN") or request.host_url).rstrip("/")
+    if os.environ.get("RENDER") and allowed.startswith("http://"):
+        allowed = "https://" + allowed[len("http://"):]
+    return origin == allowed and request.is_json
+
+
+@app.post("/api/prince/markup")
+def message_markup():
+    if not browser_request():
+        return jsonify(error="Solicitud no permitida."), 403
+    data = request.get_json(silent=True)
+    content = data.get("content") if isinstance(data, dict) else None
+    if not isinstance(content, str) or len(content) > 60000:
+        return jsonify(error="Mensaje no válido."), 400
+    return jsonify(html=render_markdown(content))
+
+
+def stream_event(kind, **payload):
+    return json.dumps({"type": kind, **payload}, ensure_ascii=False) + "\n"
+
+
+@app.post("/api/prince/stream")
+def stream_chat():
+    if not browser_request():
+        return jsonify(error="Solicitud no permitida."), 403
+    data = request.get_json(silent=True)
+    history = data.get("messages") if isinstance(data, dict) else None
+    if not isinstance(history, list) or not 1 <= len(history) <= 41:
+        return jsonify(error="Conversación no válida."), 400
+    if any(
+        not isinstance(item, dict) or item.get("role") not in ("user", "assistant")
+        or not isinstance(item.get("content"), str) or not item["content"].strip()
+        or len(item["content"]) > 24000
+        for item in history
+    ) or history[-1]["role"] != "user":
+        return jsonify(error="Mensaje no válido."), 400
+    if client is None:
+        return jsonify(error="El asistente no está conectado al proveedor."), 503
+    if not allow_chat():
+        return jsonify(error="Has alcanzado el límite temporal. Inténtalo dentro de unos minutos."), 429
+
+    messages = [{"role": item["role"], "content": item["content"]} for item in history]
+
+    def generate():
+        chunks = []
+        last_preview = 0.0
+        try:
+            with client.responses.create(
+                model=MODELO, instructions=INSTRUCCIONES, input=messages,
+                tools=[{"type": "web_search"}], store=False, stream=True, max_output_tokens=4096,
+            ) as events:
+                for event in events:
+                    if event.type in ("response.output_text.delta", "response.refusal.delta"):
+                        chunks.append(event.delta)
+                        yield stream_event("delta", text=event.delta)
+                        now = time.monotonic()
+                        if now - last_preview >= 0.22:
+                            yield stream_event("preview", html=render_markdown("".join(chunks)))
+                            last_preview = now
+                    elif event.type == "response.completed" and chunks:
+                        yield stream_event("done", html=render_markdown("".join(chunks)))
+                        return
+                    elif event.type in ("response.incomplete", "response.failed", "error"):
+                        break
+        except Exception as exc:
+            app.logger.warning("Prince stream failed (%s)", type(exc).__name__)
+        yield stream_event("error", message="La respuesta se interrumpió. Puedes volver a generarla.")
+
+    return Response(
+        stream_with_context(generate()), mimetype="application/x-ndjson",
+        headers={"X-Accel-Buffering": "no", "Cache-Control": "no-store, no-transform"},
+    )
 
 
 # CONEXIÓN DE PRINCE AI CON FOUNDY
@@ -348,18 +343,4 @@ def foundy_backend_chat():
     return jsonify(error="Prince AI no pudo responder"), 502
 
 if __name__ == "__main__":
-
-    print("")
-    print("==============================")
-    print("        PRINCE AI")
-    print("==============================")
-    print("")
-    print("Servidor arrancado.")
-    print("Abre: http://127.0.0.1:5000")
-    print("")
-
-    app.run(
-        host="0.0.0.0",
-        port=5000,
-        debug=True
-    )
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
