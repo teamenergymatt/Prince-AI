@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1050 280" role="img" aria-label="Prince AI, developed by Altivren">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1050 280" role="img" aria-label="Prince AI, developed by MLA">
   <g transform="translate(10 14)">  <defs>
     <linearGradient id="back" x1="0" x2="100%" y1="70%" y2="34%" gradientUnits="objectBoundingBox">
       <stop stop-color="#003BB5"/><stop offset=".53" stop-color="#0050E3"/><stop offset="1" stop-color="#26A3F5"/>
@@ -16,7 +16,7 @@
 </g>
   <g fill="#FFFFFF" font-family="DejaVu Sans, sans-serif">
     <text x="307" y="171" font-size="150" font-weight="600" textLength="730" lengthAdjust="spacingAndGlyphs">Prince AI</text>
-    <text x="404" y="228" font-size="27" letter-spacing="6">DEVELOPED BY ALTIVREN</text>
+    <text x="670" y="228" text-anchor="middle" font-size="27" letter-spacing="6">DEVELOPED BY MLA</text>
   </g>
   <path d="M310 219h67m588 0h70" stroke="#0066FF" stroke-width="4"/>
 </svg>

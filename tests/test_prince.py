@@ -39,7 +39,7 @@ class PrinceTests(unittest.TestCase):
         def provider(**params):
             self.assertFalse(params["store"])
             self.assertTrue(params["stream"])
-            self.assertIn("desarrollado por Altivren", params["instructions"])
+            self.assertIn("desarrollado por MLA", params["instructions"])
             self.assertEqual(params["input"], history)
             yield iter([
                 SimpleNamespace(type="response.output_text.delta", delta="**Pr"),

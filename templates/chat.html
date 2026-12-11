@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="description" content="Prince AI, el asistente de inteligencia artificial de Altivren.">
+  <meta name="description" content="Prince AI, el asistente de inteligencia artificial de MLA.">
   <title>Prince AI</title>
   <link rel="icon" href="/static/prince-mark.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/static/prince-mark.png">
@@ -24,7 +24,7 @@
     <nav id="history" aria-label="Conversaciones guardadas"></nav>
     <footer class="sidebar-footer">
       <button id="settings-button" class="quiet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg> Configuración</button>
-      <a href="/about">Developed by Altivren</a>
+      <a href="/about">Developed by MLA</a>
     </footer>
   </aside>
   <main id="main" class="workspace">
@@ -35,20 +35,20 @@
       <span id="title">Prince AI</span>
       <a class="about-link" href="/about">Sobre Prince AI</a>
     </header>
-    <div id="scroll" class="scroll">
+    <div id="scroll" class="scroll" tabindex="0" aria-label="Conversación">
       <section id="welcome" class="welcome">
         <img src="/static/prince-mark.svg" alt="" width="80" height="80">
         <h1>¿En qué puedo ayudarte?</h1>
         <p>Intelligence, refined.</p>
-        <div class="suggestions">
-          <button data-prompt="Ayúdame a estructurar una idea de proyecto. Empieza preguntándome cuál es.">Desarrollar una idea</button>
-          <button data-prompt="Ayúdame a aprender algo nuevo. Pregúntame qué tema quiero entender y cuál es mi nivel.">Aprender un tema</button>
-          <button data-prompt="Ayúdame a revisar código. Pregúntame qué quiero resolver y qué he probado.">Revisar código</button>
-        </div>
+        <div id="suggestions" class="suggestions" aria-label="Sugerencias para empezar"></div>
+        <button id="more-suggestions" class="quiet" type="button">Ver más sugerencias</button>
       </section>
       <section id="messages" class="messages" aria-label="Mensajes" hidden></section>
     </div>
     <div class="composer-area">
+      <button id="jump-to-latest" class="icon jump-to-latest" type="button" aria-label="Ir al último mensaje" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15m-6-6 6 6 6-6"/></svg>
+      </button>
       <div id="notice" class="notice" role="status"></div>
       <form id="composer" class="composer">
         <label class="sr-only" for="message">Mensaje para Prince AI</label>

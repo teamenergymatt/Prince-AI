@@ -1,9 +1,15 @@
+import { setupSuggestions } from './suggestions.js';
 import { currentTheme, saveTheme } from './theme.js';
 
 const get = id => document.getElementById(id);
 const input = get('message');
 const messages = get('messages');
 const scroll = get('scroll');
+const jump = get('jump-to-latest');
+const rotateSuggestions = setupSuggestions(get('suggestions'), get('more-suggestions'), input);
+let followLatest = true;
+let lastFollowPosition = null;
+let scrollFrame = 0;
 const historyKey = 'prince.conversations.v1';
 const defaultNotice = document.body.dataset.available === 'no'
   ? 'El asistente aún no está conectado al proveedor.'
@@ -127,10 +133,9 @@ async function formatMessage(body, source) {
   try {
     if (!markup.has(source)) rememberMarkup(source, await requestMarkup(source));
     if (body.isConnected) {
-      const follow = nearBottom();
       body.innerHTML = markup.get(source);
       addCodeCopy(body);
-      if (follow) scrollToEnd();
+      refreshScroll();
     }
   } catch {
     body.textContent = source;
@@ -179,7 +184,10 @@ function addMessage(message, index, conversation) {
     if (markup.has(message.content)) {
       body.innerHTML = markup.get(message.content);
       addCodeCopy(body);
-    } else formatMessage(body, message.content);
+    } else {
+      body.textContent = message.content;
+      formatMessage(body, message.content);
+    }
   }
   else body.textContent = message.content;
 
@@ -206,11 +214,54 @@ function addMessage(message, index, conversation) {
 }
 
 function nearBottom() {
-  return scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 110;
+  return scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight <= 24;
 }
 
-function scrollToEnd() {
-  scroll.scrollTop = scroll.scrollHeight;
+function updateJump() {
+  jump.hidden = messages.hidden || nearBottom();
+}
+
+function refreshScroll() {
+  if (scrollFrame) return;
+  scrollFrame = requestAnimationFrame(() => {
+    scrollFrame = 0;
+    if (followLatest) {
+      scroll.scrollTop = scroll.scrollHeight;
+      lastFollowPosition = scroll.scrollTop;
+    }
+    updateJump();
+  });
+}
+
+scroll.addEventListener('scroll', () => {
+  if (scroll.scrollTop !== lastFollowPosition) {
+    followLatest = nearBottom();
+    lastFollowPosition = null;
+  }
+  updateJump();
+}, { passive: true });
+jump.addEventListener('click', () => {
+  followLatest = true;
+  scroll.focus({ preventScroll: true });
+  refreshScroll();
+});
+new ResizeObserver(refreshScroll).observe(scroll);
+
+const viewport = window.visualViewport;
+if (viewport) {
+  const syncViewport = () => {
+    const style = document.body.style;
+    if (viewport.scale === 1) {
+      style.setProperty('--visual-height', viewport.height + 'px');
+      style.setProperty('--visual-top', viewport.offsetTop + 'px');
+    } else {
+      style.removeProperty('--visual-height');
+      style.removeProperty('--visual-top');
+    }
+  };
+  viewport.addEventListener('resize', syncViewport);
+  viewport.addEventListener('scroll', syncViewport);
+  syncViewport();
 }
 
 function renderThread() {
@@ -219,6 +270,7 @@ function renderThread() {
   get('title').textContent = conversation?.title || 'Prince AI';
   get('welcome').hidden = Boolean(conversation);
   messages.hidden = !conversation;
+  const offset = scroll.scrollTop;
   messages.replaceChildren();
   if (conversation) {
     const shown = busy ? conversation.messages.slice(0, pending.index) : conversation.messages;
@@ -233,12 +285,14 @@ function renderThread() {
   get('send').textContent = editIndex === undefined ? 'Enviar' : 'Enviar edición';
   get('stop').hidden = !busy;
   get('cancel-edit').hidden = editIndex === undefined;
+  if (!followLatest) scroll.scrollTop = offset;
+  refreshScroll();
 }
 
 function render() {
+  followLatest = true;
   renderHistory();
   renderThread();
-  scrollToEnd();
 }
 
 function showDialog(conversation, removing) {
@@ -292,9 +346,8 @@ function contextFor(conversation, index) {
 function paint(draft, html) {
   draft.html = html;
   if (draft.conversation !== active() || !draft.body?.isConnected) return;
-  const follow = nearBottom();
   draft.body.innerHTML = html;
-  if (follow) scrollToEnd();
+  refreshScroll();
 }
 
 async function generate(conversation, index) {
@@ -352,10 +405,9 @@ async function generate(conversation, index) {
     }
   } finally {
     pending = undefined;
-    const follow = nearBottom();
     renderHistory();
     renderThread();
-    if (follow) scrollToEnd();
+    refreshScroll();
   }
 }
 
@@ -392,7 +444,7 @@ get('cancel-edit').addEventListener('click', () => {
 });
 get('cancel-dialog').addEventListener('click', () => get('conversation-dialog').close());
 get('stop').addEventListener('click', () => pending?.controller.abort());
-get('new-chat').addEventListener('click', () => { select(null); input.focus(); });
+get('new-chat').addEventListener('click', () => { rotateSuggestions(); select(null); input.focus({ preventScroll: true }); });
 get('open-menu').addEventListener('click', () => { sidebar(true); get('close-menu').focus(); });
 for (const control of [get('close-menu'), get('scrim')]) {
   control.addEventListener('click', () => { sidebar(false); get('open-menu').focus(); });
@@ -406,11 +458,5 @@ document.addEventListener('keydown', event => {
 get('settings-button').addEventListener('click', () => get('settings').showModal());
 get('theme').value = currentTheme();
 get('theme').addEventListener('change', event => saveTheme(event.target.value));
-for (const suggestion of document.querySelectorAll('[data-prompt]')) {
-  suggestion.addEventListener('click', () => {
-    input.value = suggestion.dataset.prompt;
-    input.focus();
-  });
-}
 if (!get('notice').textContent) setNotice(defaultNotice);
 render();
