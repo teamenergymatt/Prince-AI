@@ -1,3 +1,7 @@
-Flask
-openai
-gunicorn
+Flask>=3.1,<4
+openai>=2,<3
+gunicorn>=23,<26
+markdown-it-py>=3,<5
+mdit-py-plugins>=0.4,<1
+latex2mathml>=3.77,<4
+Pygments>=2.19,<3

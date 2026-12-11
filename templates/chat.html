@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="description" content="Prince AI, el asistente de inteligencia artificial de Altivren.">
+  <title>Prince AI</title>
+  <link rel="icon" href="/static/prince-mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/prince-mark.png">
+  <link rel="stylesheet" href="/static/prince.css">
+  <link rel="stylesheet" href="/static/syntax.css">
+  <script src="/static/prince.js" type="module"></script>
+</head>
+<body class="app" data-available="{{ 'yes' if available else 'no' }}">
+  <a class="skip" href="#main">Saltar a la conversación</a>
+  <button id="scrim" class="scrim" aria-label="Cerrar historial" hidden></button>
+  <aside id="sidebar" class="sidebar" aria-label="Historial de conversaciones">
+    <header class="sidebar-head">
+      <a class="brand" href="/about"><img src="/static/prince-mark.svg" alt="Prince AI" width="29" height="29"></a>
+      <button id="close-menu" class="icon mobile" aria-label="Cerrar historial">×</button>
+    </header>
+    <button id="new-chat" class="new-chat"><span aria-hidden="true">＋</span> Nueva conversación</button>
+    <h2>Conversaciones</h2>
+    <nav id="history" aria-label="Conversaciones guardadas"></nav>
+    <footer class="sidebar-footer">
+      <button id="settings-button" class="quiet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg> Configuración</button>
+      <a href="/about">Developed by Altivren</a>
+    </footer>
+  </aside>
+  <main id="main" class="workspace">
+    <header class="workspace-head">
+      <button id="open-menu" class="icon mobile" aria-label="Abrir historial" aria-expanded="false" aria-controls="sidebar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+      </button>
+      <span id="title">Prince AI</span>
+      <a class="about-link" href="/about">Sobre Prince AI</a>
+    </header>
+    <div id="scroll" class="scroll">
+      <section id="welcome" class="welcome">
+        <img src="/static/prince-mark.svg" alt="" width="80" height="80">
+        <h1>¿En qué puedo ayudarte?</h1>
+        <p>Intelligence, refined.</p>
+        <div class="suggestions">
+          <button data-prompt="Ayúdame a estructurar una idea de proyecto. Empieza preguntándome cuál es.">Desarrollar una idea</button>
+          <button data-prompt="Ayúdame a aprender algo nuevo. Pregúntame qué tema quiero entender y cuál es mi nivel.">Aprender un tema</button>
+          <button data-prompt="Ayúdame a revisar código. Pregúntame qué quiero resolver y qué he probado.">Revisar código</button>
+        </div>
+      </section>
+      <section id="messages" class="messages" aria-label="Mensajes" hidden></section>
+    </div>
+    <div class="composer-area">
+      <div id="notice" class="notice" role="status"></div>
+      <form id="composer" class="composer">
+        <label class="sr-only" for="message">Mensaje para Prince AI</label>
+        <textarea id="message" placeholder="Escribe a Prince AI" rows="2" maxlength="10000" required></textarea>
+        <button id="cancel-edit" class="quiet" type="button" hidden>Cancelar edición</button>
+        <button id="send" class="primary" type="submit">Enviar</button>
+        <button id="stop" class="primary" type="button" hidden>Detener</button>
+      </form>
+      <p class="hint">Prince AI puede cometer errores. Verifica la información importante.</p>
+    </div>
+  </main>
+  <dialog id="settings">
+    <form method="dialog">
+      <h2>Configuración</h2>
+      <label for="theme">Apariencia</label>
+      <select id="theme"><option value="system">Del sistema</option><option value="light">Clara</option><option value="dark">Oscura</option></select>
+      <p>El historial se guarda en este navegador.</p>
+      <button class="primary">Cerrar</button>
+    </form>
+  </dialog>
+  <dialog id="conversation-dialog">
+    <form id="conversation-form">
+      <h2 id="dialog-title"></h2>
+      <label id="rename-label" for="rename-value">Nombre de la conversación</label>
+      <input id="rename-value" maxlength="100">
+      <p id="delete-description" hidden>Esta conversación se eliminará del historial de este navegador.</p>
+      <div class="dialog-actions">
+        <button id="cancel-dialog" class="quiet" type="button">Cancelar</button>
+        <button id="confirm-dialog" class="primary" type="submit">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+  <template id="legacy">{{ legacy|tojson }}</template>
+</body>
+</html>

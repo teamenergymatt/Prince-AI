@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 264 252" role="img" aria-label="Prince AI">
+  <defs>
+    <linearGradient id="back" x1="0" x2="100%" y1="70%" y2="34%" gradientUnits="objectBoundingBox">
+      <stop stop-color="#003BB5"/><stop offset=".53" stop-color="#0050E3"/><stop offset="1" stop-color="#26A3F5"/>
+    </linearGradient>
+    <linearGradient id="top" x2="90%" y2="78%" gradientUnits="objectBoundingBox">
+      <stop stop-color="#2EA6F3"/><stop offset=".61" stop-color="#087DF1"/><stop offset="1" stop-color="#0359D7"/>
+    </linearGradient>
+    <linearGradient id="stem" x1="17%" x2="63%" y1="13%" y2="100%" gradientUnits="objectBoundingBox">
+      <stop stop-color="#138EFC"/><stop offset="1" stop-color="#0045EF"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#back)" d="M169 4C219 4 260 43 260 92c0 48-39 85-87 85h-70l24-60h44c14 0 24-11 24-24s-10-24-24-24h-36z"/>
+  <path fill="url(#top)" d="M50 4h119c22 0 41 7 57 19 5 24-11 75-42 91 6-4 10-12 10-20 0-15-10-25-24-25H28z"/>
+  <path fill="url(#stem)" d="M84 117h63c-15 0-20 11-25 27l-21 63c-6 17-14 25-31 29L4 248l34-96c8-22 22-35 46-35z"/>
+</svg>
