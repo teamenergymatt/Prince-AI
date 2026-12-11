@@ -165,3 +165,18 @@ dialog select,dialog input { width:100%; border:1px solid var(--line); padding:8
 @media (max-width:510px) {
   .suggestions { grid-template-columns:minmax(0,1fr); max-width:360px; }
 }
+
+.media-menu { align-self:center; position:relative; }
+.media-menu summary { width:36px; }
+.media-menu > div {
+  position:absolute; bottom:calc(100% + 12px); left:0; z-index:2;
+  margin:0; width:max-content; max-width:calc(100vw - 40px); padding:4px;
+}
+.media-menu button { text-align:left; }
+.media-preview { display:flex; flex-wrap:wrap; max-height:15dvh; overflow:auto; gap:7px; align-items:center; font-size:.86rem; padding-block:6px; }
+.media-preview span { display:flex; align-items:center; max-width:100%; overflow-wrap:anywhere; }
+.media-preview img { width:38px; height:38px; object-fit:cover; border-radius:5px; }
+.media-result { margin:8px 0; }
+.media-result img { display:block; width:min(100%,420px); height:auto; border-radius:12px; }
+.media-result > a { margin-inline-end:8px; font-size:.88rem; }
+.media-suggestions { margin-top:8px; }

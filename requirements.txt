@@ -5,3 +5,7 @@ markdown-it-py>=3,<5
 mdit-py-plugins>=0.4,<1
 latex2mathml>=3.77,<4
 Pygments>=2.19,<3
+Pillow>=11.3,<13
+defusedxml>=0.7,<1
+pypdf>=6,<7
+openpyxl>=3.1,<4

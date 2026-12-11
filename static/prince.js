@@ -1,3 +1,4 @@
+import { setupMedia, requestMedia, removeMedia } from './media.js';
 import { setupSuggestions } from './suggestions.js';
 import { currentTheme, saveTheme } from './theme.js';
 
@@ -17,6 +18,7 @@ const defaultNotice = document.body.dataset.available === 'no'
 const setNotice = message => { get('notice').textContent = message; };
 let state = { conversations: [], active: null, imported: false };
 let pending;
+const mediaTools = setupMedia(input, setNotice, () => !pending);
 let editIndex;
 let dialogAction;
 const markup = new Map();
@@ -76,6 +78,7 @@ function sidebar(open) {
 }
 
 function select(id) {
+  mediaTools?.reset();
   state.active = id;
   editIndex = undefined;
   input.value = '';
@@ -204,13 +207,14 @@ function addMessage(message, index, conversation) {
     });
     edit.disabled = Boolean(pending);
     actions.append(edit);
-    if (!pending && index === conversation.messages.length - 1) {
+    if (!pending && !message.mediaMode && !message.imageId && !conversation.messages[index - 1]?.mediaMode && index === conversation.messages.length - 1) {
       actions.append(button('Volver a intentar', () => generate(conversation, index + 1)));
     }
-  } else if (!pending && index === conversation.messages.length - 1) {
+  } else if (!pending && !message.mediaMode && !message.imageId && !conversation.messages[index - 1]?.mediaMode && index === conversation.messages.length - 1) {
     actions.append(button('Regenerar', () => generate(conversation, index)));
   }
   article.append(actions);
+  if (message.imageId) mediaTools?.showImage(body, message.imageId);
 }
 
 function nearBottom() {
@@ -316,6 +320,7 @@ get('conversation-form').addEventListener('submit', event => {
   const { conversation, removing } = dialogAction;
   if (removing) {
     if (pending?.conversation === conversation) pending.controller.abort();
+    removeMedia(conversation.messages.filter(message => !state.conversations.some(other => other !== conversation && other.messages.some(item => item.imageId === message.imageId))));
     state.conversations = state.conversations.filter(item => item !== conversation);
     if (state.active === conversation.id) state.active = null;
     editIndex = undefined;
@@ -350,13 +355,21 @@ function paint(draft, html) {
   refreshScroll();
 }
 
-async function generate(conversation, index) {
+async function generate(conversation, index, media) {
   if (pending) return;
   const draft = { conversation, index, controller: new AbortController(), text: '' };
   pending = draft;
   setNotice('');
   render();
   try {
+    if (media) {
+      const result = await requestMedia(media, conversation.messages[index - 1].content, draft.controller.signal);
+      if (state.conversations.includes(conversation) && !draft.controller.signal.aborted) {
+        conversation.messages.splice(index, Infinity, result);
+        persist();
+      } else removeMedia([result]);
+      return;
+    }
     const response = await fetch('/api/prince/stream', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -423,11 +436,17 @@ get('composer').addEventListener('submit', event => {
     state.conversations.unshift(conversation);
     state.active = conversation.id;
   }
-  conversation.messages.push({ role: 'user', content });
+  const media = mediaTools?.current();
+  if (media && content.length > 6000) {
+    setNotice('El mensaje con adjuntos o generación admite hasta 6.000 caracteres.');
+    return;
+  }
+  conversation.messages.push({ role: 'user', content, ...(media ? {mediaMode:media.mode} : {}) });
+  mediaTools?.reset();
   input.value = '';
   editIndex = undefined;
   persist();
-  generate(conversation, conversation.messages.length);
+  generate(conversation, conversation.messages.length, media);
 });
 
 input.addEventListener('keydown', event => {
