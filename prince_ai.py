@@ -8,6 +8,8 @@ from flask import Flask, Response, jsonify, redirect, render_template, request, 
 from itsdangerous import BadData
 from openai import OpenAI
 
+from prince_media import VISION_MODEL
+from prince_media import enabled as media_enabled, media_request
 from prince_markdown import render_markdown
 
 
@@ -95,11 +97,11 @@ def legacy_history():
 @app.after_request
 def prince_headers(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
-    if request.endpoint in {"inicio", "corporativa", "stream_chat", "message_markup"}:
+    if request.endpoint in {"inicio", "corporativa", "stream_chat", "message_markup", "multimodal"}:
         response.headers["Cache-Control"] = "no-store"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; object-src 'none'; base-uri 'none'; "
+            "default-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'none'; "
             "frame-ancestors 'none'; form-action 'self'"
         )
     return response
@@ -108,7 +110,7 @@ def prince_headers(response):
 @app.get("/")
 @app.get("/chat")
 def inicio():
-    return render_template("chat.html", legacy=legacy_history(), available=client is not None)
+    return render_template("chat.html", legacy=legacy_history(), available=client is not None, media=media_enabled() and client is not None)
 
 
 @app.get("/nuevo")
@@ -118,15 +120,24 @@ def nuevo_chat():
 
 @app.get("/about")
 def corporativa():
-    return render_template("about.html")
+    return render_template("about.html", media=media_enabled() and client is not None)
 
 
-def browser_request():
-    origin = request.headers.get("Origin", "")
+def public_origin():
     allowed = (os.environ.get("PRINCE_PUBLIC_ORIGIN") or request.host_url).rstrip("/")
     if os.environ.get("RENDER") and allowed.startswith("http://"):
         allowed = "https://" + allowed[len("http://"):]
-    return origin == allowed and request.is_json
+    return allowed
+
+
+def browser_request():
+    return request.headers.get("Origin") == public_origin() and request.is_json
+
+
+@app.post("/api/prince/media")
+def multimodal():
+    return media_request(client, INSTRUCCIONES.replace(repr(MODELO), repr(VISION_MODEL)), public_origin())
+
 
 
 @app.post("/api/prince/markup")

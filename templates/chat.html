@@ -41,6 +41,10 @@
         <h1>¿En qué puedo ayudarte?</h1>
         <p>Intelligence, refined.</p>
         <div id="suggestions" class="suggestions" aria-label="Sugerencias para empezar"></div>
+        {% if media %}<div class="suggestions media-suggestions">
+          <button type="button" id="suggest-image">Crea una ilustración para mi proyecto.</button>
+          <button type="button" id="suggest-document">Resume mi documento y extrae sus ideas clave.</button>
+        </div>{% endif %}
         <button id="more-suggestions" class="quiet" type="button">Ver más sugerencias</button>
       </section>
       <section id="messages" class="messages" aria-label="Mensajes" hidden></section>
@@ -50,7 +54,23 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15m-6-6 6 6 6-6"/></svg>
       </button>
       <div id="notice" class="notice" role="status"></div>
+      {% if media %}
+      <div id="media-preview" class="media-preview" hidden></div>
+      {% endif %}
       <form id="composer" class="composer">
+        {% if media %}
+        <details id="media-menu" class="media-menu">
+          <summary aria-label="Herramientas y adjuntos">+</summary>
+          <div>
+            <button type="button" class="quiet" data-media="photos">Adjuntar imágenes</button>
+            <button type="button" class="quiet" data-media="camera">Usar cámara</button>
+            <button type="button" class="quiet" data-media="documents">Adjuntar documentos</button>
+            <button type="button" class="quiet" data-media="create">Crear imagen</button>
+            <button type="button" class="quiet" data-media="edit">Editar imagen</button>
+          </div>
+          <input type="file" id="media-files" multiple hidden>
+        </details>
+        {% endif %}
         <label class="sr-only" for="message">Mensaje para Prince AI</label>
         <textarea id="message" placeholder="Escribe a Prince AI" rows="2" maxlength="10000" required></textarea>
         <button id="cancel-edit" class="quiet" type="button" hidden>Cancelar edición</button>
